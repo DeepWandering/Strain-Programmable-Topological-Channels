@@ -1,0 +1,14 @@
+# Run logs
+*.log
+*.log.*
+log.*
+
+# Generated results
+result/
+results/
+
+# Local code-preparation notes
+/CODE_PREPARATION_TEMPLATE.md
+
+# Deferred reproduction project
+/06_design_airy_mechanical_relaxed/

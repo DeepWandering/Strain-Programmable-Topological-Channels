@@ -1,0 +1,145 @@
+# Run this input from the 05_high_chern_channel_networks directory.
+# Initialization
+units           metal
+dimension       3
+boundary        f f f           # Nonperiodic boundaries
+atom_style      atomic
+log             log.lammps
+neighbor 0.3 bin
+
+
+
+
+
+
+# ---------------------------------------------------------
+# Model and geometry parameters
+# ---------------------------------------------------------
+variable l0      equal 1.42
+variable N       equal 40
+variable R       equal 3*${l0}/sqrt(3)*${N}
+# variable R       equal 100
+variable Nedge   equal 1
+
+# Boundary selection radius
+variable Rb      equal ${R}-${l0}*2/2*${Nedge}
+
+# Coordinates for the three loading planes
+variable sqrt3   equal sqrt(3.0)
+variable neg_Rb  equal -1*${Rb}
+variable y_bot   equal -1*${sqrt3}/2*${Rb}
+
+
+# Structure and interatomic potential
+variable model_dir string "../model/triaxial_hexagon"
+variable FileName_dat string triaxial_Haldane_${N}
+read_data       ${model_dir}/${FileName_dat}.dat
+
+pair_style      airebo 3.0 1 1
+pair_coeff      * * "../model/potentials/CH.airebo" C C
+min_style cg
+
+# Force tolerance in eV/angstrom
+variable ftol equal 1.0e-6
+# Relative energy tolerance
+variable etol equal 1.0e-12
+
+
+
+# ---------------------------------------------------------
+# Regions used to select loaded edge atoms
+# ---------------------------------------------------------
+# Upper-left edge
+region reg_topLeft plane ${neg_Rb} 0.0 0.0 -${sqrt3} 1.0 0.0
+
+# Upper-right edge
+region reg_topRight plane ${Rb} 0.0 0.0 ${sqrt3} 1.0 0.0
+
+# Bottom edge
+region reg_bottom plane 0.0 ${y_bot} 0.0 0.0 -1.0 0.0
+
+# ---------------------------------------------------------
+# Loaded edge groups
+# ---------------------------------------------------------
+
+# Assign atoms to groups without changing their atom types.
+# group <group_id> region <region_id>
+
+group edge_pull_1 region reg_topLeft
+group edge_pull_2 region reg_topRight
+group edge_pull_3 region reg_bottom
+
+# Combined group of all loaded edge atoms
+group g_all_edges union edge_pull_1 edge_pull_2 edge_pull_3
+
+
+# ---------------------------------------------------------
+# Report the number of atoms selected on each edge.
+variable n_e1 equal count(edge_pull_1)
+variable n_e2 equal count(edge_pull_2)
+variable n_e3 equal count(edge_pull_3)
+print "Atoms in Edge 1: ${n_e1}"
+print "Atoms in Edge 2: ${n_e2}"
+print "Atoms in Edge 3: ${n_e3}"
+
+# Constant-force loading and relaxation
+# reset_timestep  0
+
+# Tensile force per atom (eV/angstrom)
+variable        F_atom equal 6.5
+
+# Components of the three forces at 30, 150, and 270 degrees
+#
+# Bottom (270 degrees)
+variable        F_270_x equal 0.0
+variable        F_270_y equal -${F_atom}
+
+# Upper right (30 degrees)
+variable        F_30_x equal ${F_atom}*sqrt(3)/2   # F * cos(30)
+variable        F_30_y equal ${F_atom}*0.5        # F * sin(30)
+
+# Upper left (150 degrees)
+variable        F_150_x equal ${F_atom}*(-sqrt(3)/2)  # F * cos(150)
+variable        F_150_y equal ${F_atom}*0.5         # F * sin(150)
+
+# Output trajectory
+variable dump_file string "${model_dir}/${FileName_dat}_deformed.lammpstrj"
+
+
+# Frame 1: unrelaxed input structure
+print "--- Output Frame 1: Raw Input ---"
+write_dump all custom ${dump_file} id type x y z modify append no
+
+# Frame 2: relaxed structure before loading
+print "--- Output Frame 2: Relaxing structure ---"
+minimize ${etol} ${ftol} 1000 10000
+write_dump all custom ${dump_file} id type x y z modify append yes
+
+
+
+
+
+# Apply a constant force to each loaded edge.
+# Force directions follow the normals of the corresponding edges.
+fix             force_1 edge_pull_1 addforce ${F_150_x} ${F_150_y} 0.0   # Upper-left edge
+fix             force_2 edge_pull_2 addforce ${F_30_x}  ${F_30_y}  0.0   # Upper-right edge
+fix             force_3 edge_pull_3 addforce ${F_270_x} ${F_270_y} 0.0   # Bottom edge
+
+# NVT relaxation at a nominal temperature of 1e-20 K
+thermo          100
+thermo_style    custom step temp etotal press
+timestep        0.005       # 5 fs in metal units
+fix             2 all nvt temp 1e-20 1e-20 0.1
+
+dump            1 all custom 10000 ${dump_file} id type x y z
+# Append the loaded configurations to the trajectory.
+dump_modify     1 append yes
+
+
+run             100000       # Loading steps
+
+
+unfix           2
+
+
+print           "Trajectory saved to ${dump_file}"
