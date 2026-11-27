@@ -6,9 +6,7 @@ log.*
 # Generated results
 result/
 results/
+/06_design_airy_mechanical_relaxation/airy_fem.*
 
 # Local code-preparation notes
 /CODE_PREPARATION_TEMPLATE.md
-
-# Deferred reproduction project
-/06_design_airy_mechanical_relaxed/

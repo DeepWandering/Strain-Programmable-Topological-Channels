@@ -523,7 +523,7 @@ cb.Label.Interpreter='latex';
 cb.Label.String='$J/J_{\max}$';
 cb.Label.FontSize=12;
 
-% Use the original view with four unit cells cropped at each lead end.
+% Crop four unit cells from each end of the ribbon in the plot.
 cell_size=1.42;
 num_neglect_cell=4;
 xlim([min(plot_data.x)+cell_size*sqrt(3)*num_neglect_cell, ...

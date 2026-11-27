@@ -1,0 +1,58 @@
+# Relax the Airy-deformed ribbon in two planar AIREBO CG stages.
+# Run from the project 06 root with -log none. Use -var model <model> for another case.
+variable model index airy_sin
+variable structure_dir string result/${model}/structure
+variable md_dir string result/${model}/md
+variable stage loop 2
+log ${md_dir}/log.lammps
+
+label relax
+units metal
+dimension 3
+boundary f f f
+atom_style atomic
+atom_modify map array
+processors * * 1
+if "${stage} == 1" then "read_data ${structure_dir}/${model}_md_initial.dat" else "read_data ${md_dir}/cg_stage1.tmp"
+include ${structure_dir}/boundary_groups.inc
+pair_style ${pair_settings}
+pair_coeff * * ../model/potentials/CH.airebo C C
+neighbor 2.0 bin
+neigh_modify every 1 delay 0 check yes
+if "$(count(all)) != ${natoms} || $(count(boundary)) != ${nfixed} || $(count(free)) != $(v_natoms-v_nfixed)" then "quit 3"
+
+variable degree_ref atomfile ${structure_dir}/reference_degree.dat
+compute degree all coord/atom cutoff 2.0
+variable changed atom abs(c_degree-v_degree_ref)>0.5
+compute nchanged all reduce sum v_changed
+variable zabs atom abs(z)
+compute zmax all reduce max v_zabs
+fix raw all store/force
+fix hold boundary setforce 0 0 0
+fix plane all setforce NULL NULL 0.0
+velocity all set 0 0 0
+variable fsq atom fx*fx+fy*fy
+compute fmax2 free reduce max v_fsq
+compute frms2 free reduce ave v_fsq
+variable fmax_free equal sqrt(c_fmax2)
+compute reaction boundary reduce sum f_raw[1] f_raw[2] f_raw[3]
+thermo 100
+thermo_style custom step atoms pe v_fmax_free c_nchanged c_zmax
+thermo_modify flush yes
+min_style cg
+min_modify norm max dmax 0.1
+
+run 0
+print "AIRY_CG_INITIAL ${stage} $(pe:%.17g) $(v_fmax_free:%.17g) $(sqrt(c_frms2):%.17g) $(c_nchanged:%.0f) $(c_zmax:%.17g)"
+if "$(c_nchanged) != 0 || $(c_zmax) > 1e-12" then "quit 3"
+if "${stage} == 1" then "variable solver_ftol equal ${ftol}" else "variable solver_ftol equal ${continuation_ftol}"
+minimize ${etol} ${solver_ftol} ${maxiter} ${maxeval}
+run 0
+print "AIRY_CG_FINAL ${stage} $(pe:%.17g) $(v_fmax_free:%.17g) $(sqrt(c_frms2):%.17g) $(c_nchanged:%.0f) $(c_zmax:%.17g) $(-c_reaction[1]:%.17g) $(-c_reaction[2]:%.17g) $(-c_reaction[3]:%.17g)"
+if "$(v_fmax_free) > ${ftol} || $(c_nchanged) != 0 || $(c_zmax) > 1e-12" then "quit 2"
+
+# Reinitialize LAMMPS from the first stage's data, keeping the same log.
+if "${stage} == 1" then "write_data ${md_dir}/cg_stage1.tmp nocoeff" "clear" "next stage" "jump SELF relax"
+write_dump all custom ${md_dir}/${model}_md_relaxed.lammpstrj id type x y z modify sort id format float %.17g
+shell rm ${md_dir}/cg_stage1.tmp
+print "AIRY_CG_COMPLETE"

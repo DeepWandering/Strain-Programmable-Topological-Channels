@@ -1,0 +1,115 @@
+{
+  "case_id": "airy_sin",
+  "reference": "AIREBO_equilibrium_lattice",
+  "reference_bond_A": 1.3967507572066145,
+  "geometry": {
+    "x_min_A": -628.3984411987129,
+    "x_max_A": 628.3984411987129,
+    "y_min_A": -184.72028764057475,
+    "y_max_A": 184.72028764057475,
+    "Lx_A": 1258.0065040359218,
+    "W_A": 369.4405752811495,
+    "X0_A": 0.0,
+    "Y0_A": 29.555246022491964,
+    "target_amplitude_A": 31.450162600898047,
+    "nx": 520,
+    "ny": 354
+  },
+  "airy": {
+    "formula": "SI_S81",
+    "nu": 0.17,
+    "s": 0.012,
+    "g_inv_A": 0.00014198532860006804,
+    "k_inv_A": 0.004994557092528491,
+    "c1_A": -0.4470327987734988,
+    "c2_A": 0.0,
+    "orientation_rad": 0.0
+  },
+  "electronic": {
+    "beta": 3.37,
+    "M_over_t1": 4.085181330125108,
+    "t2_over_t1": 0.8,
+    "t3_over_t1": 0.0,
+    "phi_over_pi": -0.5
+  },
+  "material": {
+    "Y2D_N_per_m": 340.0,
+    "nu": 0.17,
+    "thickness_nm": 0.335
+  },
+  "mesh_sizes_nm": [
+    0.5
+  ],
+  "sample_grid": [
+    1001,
+    321
+  ],
+  "targets": {
+    "displacement_rms_A": 0.1,
+    "strain_component_rms": 0.0001,
+    "reaction_relative_l2": 0.01,
+    "force_moment_closure": 1E-05,
+    "mass_path_rms_to_analytic_A": 0.2
+  },
+  "solver": {
+    "cpus": 1,
+    "memory_mb": 2048,
+    "mp_mode": "threads",
+    "output_precision": "full",
+    "element": "CPS8R",
+    "nlgeom": false
+  },
+  "md": {
+    "pair_style": "airebo 3.0 1 1",
+    "final_force_tolerance_eV_A": 0.001,
+    "max_iterations": 20000,
+    "max_evaluations": 100000,
+    "potential_sha256": "a41bc32bac3d4de1f77388155045694d78bc618ebe5c9f01ff72d6a91f0412a9",
+    "minimizer": "cg",
+    "relative_energy_tolerance": 1E-12,
+    "continuation_force_tolerance_eV_A": 0.0001
+  },
+  "strain": {
+    "absolute_cap": 0.05,
+    "compression_min": -0.03
+  },
+  "energy": {
+    "representative_E_over_t1": 0.0,
+    "working_window_over_t1": [
+      -0.0175,
+      0.0175
+    ],
+    "eta_over_t1": 1E-08,
+    "gamma_relative_cutoff": 1E-06,
+    "spatial_energies_over_t1": [
+      -0.0175,
+      0.0,
+      0.0175
+    ],
+    "sample_count": 21
+  },
+  "sections": {
+    "count": 101,
+    "central_fraction": 0.9,
+    "subcuts_within_period": [
+      -0.375,
+      -0.125,
+      0.125,
+      0.375
+    ],
+    "period_A": 2.4192432769921575,
+    "bin_width_A": 2.0,
+    "smooth_weights": [
+      1,
+      2,
+      3,
+      4,
+      3,
+      2,
+      1
+    ],
+    "edge_band_A": 15.0,
+    "peak_max_step_A": 12.0,
+    "peak_gaussian_sigma_bins": 6
+  }
+}

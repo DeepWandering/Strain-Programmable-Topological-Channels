@@ -118,7 +118,7 @@ xlim(ax,[0,ceil(max(x_current))+1]);
 ylim(ax,[0,ceil(max(sigma_J)+2)]);
 legend(ax,[h_fit,h_data],'Location','northwest','FontSize',12,'Box','on','Color','w');
 box(ax,'on');
-% Match the font setting of the reference export, including MATLAB's fallback.
+% Use MATLAB's fallback font for the plot axes.
 ax.FontName='Airal';
 ax.FontSize=14;
 
