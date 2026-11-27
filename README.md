@@ -39,6 +39,7 @@ model/                    Lattice structures, deformation trajectories, and pote
 
 - MATLAB R2020b or later
 - LAMMPS 2024 or later
+- Abaqus/Standard 2024 or later
 
 ## Quick Start
 
