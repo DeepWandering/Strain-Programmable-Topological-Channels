@@ -35,16 +35,16 @@ para_model.nearest_distance=nearest_distance;
 para_model.t=[t0,t1,t2,t3];
 para_model.phi_0=phi_0;
 
-% Strain anchor of the Fig. 4(a) reference geometry.
-y_c=1/2*(min(coord_ideal(2,:)+max(coord_ideal(2,:)))); 
-fit_indices=3:59; % Samples of the original gradient grid.
+% Place the strain anchor at the transverse midpoint of the reference ribbon.
+y_c=(min(coord_ideal(2,:))+max(coord_ideal(2,:)))/2;
+fit_indices=8:63; % Samples of the reference gradient grid.
 
 para_compute.periodicity_dims=[0,0];
 para_compute.enable_NNN=true;
 para_compute.kpoint=[0;0;0];
 para_compute.beta=3.37;
-para_compute.strain_c=0.2;
-para_compute.delta_strain=0.2;
+para_compute.strain_c=0.1963783237269027;
+para_compute.delta_strain=para_compute.strain_c;
 para_compute.y_c=y_c;
 para_compute.E_e=-0.36;
 para_compute.eta=1e-8;
@@ -55,41 +55,39 @@ fprintf('Ribbon: %d rows x %d cells, %d atoms\n',ny_Atom,nL,Natom);
 fprintf('Geometry: %s\n',input_file_name);
 
 %% Strain-gradient grid
-gradient_base=linspace(0.005,0.5,1000)';
-x_base=1./sqrt(gradient_base);
-% The published extension starts at the original 15-digit scan endpoint.
-x_endpoint=str2double(sprintf('%.15g',max(x_base)));
-x_extension=linspace(x_endpoint,20,61)';
-x_extension=x_extension(2:end);
-gradient=[gradient_base;1./x_extension.^2];
-x=[x_base;x_extension];
+gradient_ref=linspace(1/20^2,0.5,1000)';
+% Convert the gradient at the strain anchor to the deformed coordinate.
+stretch_c=1+para_compute.strain_c;
+gradient_current=gradient_ref/stretch_c;
+x_current=sqrt(stretch_c)*(1./sqrt(gradient_ref));
 
-in_fit=false(size(gradient));
+in_fit=false(size(gradient_ref));
 in_fit(fit_indices)=true;
 assert(nnz(in_fit)>=2,'Select at least two distinct fit indices.');
 
 %% NEGF strain-gradient scan
 para_model=prepare_model(para_model,para_compute);
-sigma_J=zeros(size(gradient));
-y_center=zeros(size(gradient));
+sigma_J=zeros(size(gradient_ref));
+y_center=zeros(size(gradient_ref));
 scan_timer=tic;
-for k=1:numel(gradient)
-    [sigma_J(k),y_center(k)]=calculate_width(para_model,para_compute,gradient(k));
+for k=1:numel(gradient_ref)
+    [sigma_J(k),y_center(k)]=calculate_width(para_model,para_compute,gradient_ref(k));
     assert(isfinite(sigma_J(k)) && sigma_J(k)>0 && isfinite(y_center(k)),...
         'Invalid channel statistics at scan point %d.',k);
-    if k==1 || mod(k,50)==0 || k==numel(gradient)
-        fprintf('NEGF %d/%d: g=%.12g, sigma_J=%.12g A (%.1f s elapsed)\n',...
-            k,numel(gradient),gradient(k),sigma_J(k),toc(scan_timer));
+    if k==1 || mod(k,50)==0 || k==numel(gradient_ref)
+        fprintf('NEGF %d/%d: k=%.12g, g_current=%.12g, sigma_J=%.12g A (%.1f s elapsed)\n',...
+            k,numel(gradient_ref),gradient_ref(k),gradient_current(k),sigma_J(k),toc(scan_timer));
     end
 end
 
 %% Fit the selected interval
-[x,order]=sort(x);
-gradient=gradient(order);
+[x_current,order]=sort(x_current);
+gradient_ref=gradient_ref(order);
+gradient_current=gradient_current(order);
 sigma_J=sigma_J(order);
 y_center=y_center(order);
 in_fit=in_fit(order);
-x_fit=x(in_fit);
+x_fit=x_current(in_fit);
 fit_design=[x_fit,ones(size(x_fit))];
 [Q,R]=qr(fit_design,0);
 parameter=R\(Q'*sigma_J(in_fit));
@@ -98,25 +96,25 @@ fprintf('Free-intercept fit (%d points): A=%.15g, B=%.15g\n',...
 
 %% Draw fitting
 % Choose the nearest computed point at each uniformly spaced target in x.
-x_target=linspace(min(x),max(x),30);
+x_target=linspace(min(x_current),max(x_current),30);
 index_plot=zeros(size(x_target));
 for k=1:numel(x_target)
-    [~,index_plot(k)]=min(abs(x-x_target(k)));
+    [~,index_plot(k)]=min(abs(x_current-x_target(k)));
 end
 index_plot=unique(index_plot);
 
 fig=figure('Units','centimeters','Position',[2,2,7,7]);
 ax=axes('Parent',fig);
 hold(ax,'on');
-h_data=scatter(ax,x(index_plot),sigma_J(index_plot),25,'o',...
+h_data=scatter(ax,x_current(index_plot),sigma_J(index_plot),25,'o',...
     'MarkerEdgeColor','k','MarkerFaceColor','none','DisplayName','NEGF data');
 % Extend the displayed line beyond the fit interval.
-x_fit_line=linspace(0,max(x)+5,100)';
+x_fit_line=linspace(0,max(x_current)+5,100)';
 h_fit=plot(ax,x_fit_line,parameter(1)*x_fit_line+parameter(2),'r-',...
     'LineWidth',1.5,'DisplayName','Fit line');
 xline(ax,min(x_fit),'k:','HandleVisibility','off');
 xline(ax,max(x_fit),'k:','HandleVisibility','off');
-xlim(ax,[0,21]);
+xlim(ax,[0,ceil(max(x_current))+1]);
 ylim(ax,[0,ceil(max(sigma_J)+2)]);
 legend(ax,[h_fit,h_data],'Location','northwest','FontSize',12,'Box','on','Color','w');
 box(ax,'on');
