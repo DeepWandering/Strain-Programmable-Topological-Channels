@@ -1,43 +1,15 @@
-% generate haldane nanoribbon
+% Generate a Haldane nanoribbon and write its structure as a LAMMPS data file.
 clear all;
-%% environment configuration
-diary( sprintf('relax_haldane_nanoribbon.txt') );
-disp(datetime('now'));
-%并行线程
-num_process=12;
 
-% 在代码中添加环境检查
-disp('===== 环境诊断 =====');
-fprintf('MATLAB版本: %s\n', version);
-fprintf('物理核心数: %d\n', feature('numcores'));
-fprintf('逻辑核心数: %d\n', feature('numthreads'));
-fprintf('并行工具箱版本: %s\n', ver('parallel').Version);
+%% Environment and input
+basedir_fem=fileparts(mfilename('fullpath'));
+model_dir=fileparts(basedir_fem);
+save_path=basedir_fem;
+diary(fullfile(save_path,'generate_Haldane_nanoribbon.log'));
+fprintf('MATLAB version: %s\n',version);
 
-fprintf('file path setting...\n');
-% set file path
-basedir_fem = mfilename('fullpath');
-basedir_fem = fileparts(basedir_fem);
-
-addpath(fullfile(basedir_fem));
-addpath(genpath(fullfile(basedir_fem,'code')));
-addpath(genpath(fullfile(basedir_fem,'A_data')));
-
-fprintf('file path set completed\n\n');
-
-%% preprocessing
-% diary( sprintf('relax_Graphene_bump_Np.txt') );
-fprintf('data reading...\n');
-
-input_file_name='parameter_haldane_x-armchair_y-zigzag.dat';
-fprintf('input_file_name=%s\n',input_file_name);
-
-% [model_title,a0,l,t,Nb,coord_data,Np,A,hspoint_coeff,dim]=input_data(input_file_name);
-
-
-% read file
-input_file_name=sprintf('haldane_model.dat');
-fprintf('input_file_name=%s\n',input_file_name);
-
+input_file_name=fullfile(model_dir,'haldane_bulk','Haldane_model.dat');
+fprintf('Input file: %s\n',input_file_name);
 [Nb,coord_data,coord_type]=read_lmp_data(input_file_name);
 
 % The distance of the nearest atom
@@ -59,25 +31,25 @@ fprintf('data preprocessing...\n');
 % The distance of the nearest atom
 nearest_distance=l;
 
-% 旋转矩阵
+% Rotation matrix.
 Rotate=@(theta)[cos(theta),-sin(theta),0;sin(theta),cos(theta),0;0,0,1];
 
 % ***********************************************
 
 
 
-% % 纳米带类型与沿y方向原子个数
+% % Ribbon type and number of atoms along y.
 % ribbon_type='armchair';
 % nWatom=40;
 
-% zigzag 沿y方向的原子个数是偶数个
+% Use an even number of atoms along y for a zigzag ribbon.
 ribbon_type='zigzag';
 nWatom=60;
 
-% % 沿x方向的原胞个数 近似方形
+% % Choose the number of unit cells along x for an approximately square ribbon.
 % nL=round(sqrt(3)/4*nWatom);
 
-% 沿x方向的原胞个数
+% Number of unit cells along x.
 nL=50;
 
 % ***********************************************
@@ -86,26 +58,26 @@ nL=50;
 
 if isequal(ribbon_type,'armchair')
     
-    % nL，沿armchair方向的蜂窝个数，nW沿zigzag方向的蜂窝个数
-    % nWatom 沿zigzag方向的原子个数（仅限于奇数个，偶数个也可以，沿y方向不对称）
+    % nL and nW count hexagonal cells along the armchair and zigzag directions.
+    % nWatom counts atoms along the zigzag direction. An even count gives an asymmetric ribbon along y.
 
 %     nW=(nWatom-1)/2;
-    % 切除半径
+    % Cutoff radius.
     R_cut=l*1.1;
 
     Length=nL*3*l;
     Width=(nWatom-1)*l*sqrt(3)/2;
     
-    % 对于armchair，可以将原胞的中心移动至原点
-    % 求一个原胞坐标的几何中心
+    % Center the armchair unit cell at the origin.
+    % Find the geometric center of the unit cell.
     coord_data=Rotate(-pi/6)*coord_data;
     A=Rotate(-pi/6)*A;
     
     centroid=mean(coord_data,2);
 
     coord_data=coord_data-centroid;
-    % 从中心位于的原点的原胞向上复制
-    vertex1=[-Length/2; 0;0]+[-1e-6;-1e-6;0];%容差
+    % Define the ribbon bounds above the reference unit cell.
+    vertex1=[-Length/2; 0;0]+[-1e-6;-1e-6;0];% Tolerance.
     vertex2=[ Length/2; 0;0]+[ 1e-6;-1e-6;0];
     vertex3=[ Length/2;Width;0]+[ 1e-6; 1e-6;0];
     vertex4=[-Length/2;Width;0]+[-1e-6; 1e-6;0];
@@ -114,11 +86,11 @@ if isequal(ribbon_type,'armchair')
     
 elseif isequal(ribbon_type,'zigzag')
     
-    % nL，沿armchair方向的蜂窝个数，nW沿zigzag方向的蜂窝个数
-    % nWatom 沿y-armchair方向的原子个数（仅限于偶数个）
+    % nL and nW count hexagonal cells along the armchair and zigzag directions.
+    % nWatom is the even number of atoms along the armchair direction (y).
 
     nW=(nWatom-2)/2;
-    % 切除半径
+    % Cutoff radius.
     R_cut=l*1.1;
 
     Length=nL*sqrt(3)*l;
@@ -127,13 +99,13 @@ elseif isequal(ribbon_type,'zigzag')
     coord_data=Rotate(pi/3)*coord_data;
     A=Rotate(pi/3)*A;
     
-    % 对于zigzag，可以将原胞的中心偏离原点1/3*sqrt(3)*l
-    % 求一个原胞坐标的几何中心
+    % Offset the zigzag unit-cell center from the origin by sqrt(3)*l/3.
+    % Find the geometric center of the unit cell.
     centroid=mean(coord_data,2);
 
     coord_data=coord_data-centroid-[1/3*sqrt(3)*l;0;0];
 
-    % 从中心位于的原点的原胞向上复制
+    % Define the ribbon bounds relative to the reference unit cell.
     vertex1=[-Length/2; -l;0]+[-1e-6;-1e-6;0];
     vertex2=[ Length/2; -l;0]+[ 1e-6;-1e-6;0];
     vertex3=[ Length/2;-l+Width;0]+[ 1e-6; 1e-6;0];
@@ -148,18 +120,18 @@ vertex=[vertex1 vertex2 vertex3 vertex4];
 Nvertex=size(vertex,2);
 
 
-% 确定基矢前系数的取值范围，默认几何中心在原点
-% 确定nlimit(2,2),二维
-% 在直角坐标系下的一个向量，在非正交坐标系下的坐标：
-% 非正交坐标系基矢，v1,v2,v3=>V
-% 直角坐标系下的向量为a，非正交坐标系的向量为c
-% 则有，Vc=a  ===>  c=inv(V)a
+% Find the range of lattice-vector coefficients relative to the origin.
+% Store the lower and upper bounds for the two in-plane coefficients in nlimit.
+% Convert Cartesian coordinates to coordinates in the nonorthogonal lattice basis.
+% The lattice vectors v1, v2, and v3 form the columns of V.
+% Let a be the Cartesian coordinates and c the lattice coordinates.
+% Then V*c = a, so c = inv(V)*a.
 temp_nlimit=zeros(3,Nvertex);
 for i=1:Nvertex
         temp_nlimit(:,i)=inv(A)*vertex(:,i);
 end
 
-%得到基矢系数范围
+%Set the bounds for the lattice-vector coefficients.
 nlimit(1,1)=fix( min( temp_nlimit(1,:) ) )-5;
 nlimit(1,2)=fix( max( temp_nlimit(1,:) ) )+5;
 nlimit(2,1)=fix( min( temp_nlimit(2,:) ) )-5;
@@ -169,9 +141,9 @@ nx=nlimit(1,1):nlimit(1,2);
 ny=nlimit(2,1):nlimit(2,2);
 
 
-% 生成晶格
+% Generate the lattice.
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-%定义coord，即在图形内的原子坐标
+%Collect the atom coordinates inside the ribbon polygon.
 coord_temp=[];
 coord_type=[];
 for i=nx
@@ -199,10 +171,10 @@ end
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
-%将非Inf的原子挑出，存入coord_double
+%Keep atoms with finite coordinates in coord_double.
 
 
-%组合成最终的原子坐标coord_double
+%Assemble the final atom coordinates.
 inf_columns=isinf(coord_temp);
 inf_columns=any(inf_columns,1);
 coord_double=coord_temp(:, ~inf_columns);
@@ -211,35 +183,35 @@ coord_double=coord_temp(:, ~inf_columns);
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
 
-% 绘制
+% Plot the ribbon.
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 figure;
 hold on;
-%绘制多边形
+%Plot the ribbon polygon.
 x = vertex(1,:);
 y = vertex(2,:);
-% 画多边形
-pl=plot([x, x(1)], [y, y(1)], '-o','LineWidth',2); % '-o' 表示用线连接点，并显示点标记
+% Draw the polygon boundary.
+pl=plot([x, x(1)], [y, y(1)], '-o','LineWidth',2); % '-o' connects the vertices with lines and adds circle markers.
 pl.Color=[0.8500 0.3250 0.0980 0.2];
-% % 画切除区域
+% % Plot the cutoff region.
 % 
 % vertex=polygonVertex(100,R_cut);
 % x = vertex(1,:);
 % y = vertex(2,:);
-% plot([x, x(1)], [y, y(1)], '--','LineWidth',2); % '-o' 表示用线连接点，并显示点标记
+% plot([x, x(1)], [y, y(1)], '--','LineWidth',2); % '--' draws a dashed outline.
 
 
-% % 绘制键
+% % Plot the bonds.
 % [row,col,~,~]=judge_neighbor(coord_double,nearest_distance);
 % 
 % plot_bond(coord_double,row,col,3)
 
-%绘制原子图
+%Plot the atoms.
 scatter(coord_double(1,:),coord_double(2,:),'filled','k');
 
-% %判断最近邻原子
+% %Identify nearest neighbors.
 % [row,col]=judge_neighbor(coord_double,nearest_distance);
-% %画出原子键
+% %Draw the bonds.
 % plot_bond(coord_double,row,col);
 
 axis equal;
@@ -275,15 +247,12 @@ tilt=[0;0;0];
 % end
 
 
-save_path=fullfile(basedir_fem,'A_data','Haldane_nanoribbon');
-if ~isfolder(save_path)
-    mkdir(save_path); % Creates all necessary parent foldersend
-end
 datafilename=fullfile(save_path,sprintf('Haldane_nanoribbon_%s_nyAtom_%d_nxL_%d.dat',ribbon_type,nWatom,nL));
 
 write_lmp_data(coord_double,coord_type,atom_mass,box_scale,tilt,datafilename)
 
-fprintf('data write to lmp dat completed\n\n');
+fprintf('Wrote %s\n',datafilename);
+diary off;
 
 %% function [Natom,coord_data,coord_type]=read_lmp_data(filename)
 function [Natom,coord_data,coord_type]=read_lmp_data(filename)
@@ -405,7 +374,7 @@ fclose(fid);
 
 end
 
-%% 读取自定义input file function [title,a0,length,t,Nb,coord_data,Np,A,hspoint_coeff,dim]=input_data(filename)
+%% Read a custom input file.
 function [title,a0,length,t,Nb,coord_data,Np,A,hspoint_coeff,dim]=input_data(filename)
 
 % filename=['data\',filename];
@@ -414,7 +383,7 @@ fid=fopen(filename,"r");
 
 %the title:note the line break
 title=fgets(fid);
-title = regexprep(title, '\s+$', '');  % 清除末尾的空白字符
+title = regexprep(title, '\s+$', '');  % Remove trailing whitespace.
 
 %the length of lattice vector
 a0=str2double( fgets(fid) );
@@ -484,7 +453,7 @@ end
 
 norm_each_x=Rcoord_double.*Rcoord_double;
 
-%判断是否最近邻
+%Identify nearest neighbors by distance.
 Rnorms=sqrt( sum(norm_each_x,3) );
 
 [row, col] = find(Rnorms > 0.99*nearest_distance & Rnorms < 1.01*nearest_distance);
@@ -496,14 +465,14 @@ function plot_bond(coord_double,row,col,linewidth)
 
 Nbond=size(row,1);
 
-% 定义浅灰色的RGB值
-light_gray = [200, 200, 200] / 255; % MATLAB中颜色值的范围是0到1
+% Set the RGB values for light gray.
+light_gray = [200, 200, 200] / 255; % MATLAB RGB values range from 0 to 1.
 
 for i=1:Nbond
    x=[coord_double(1,row(i)),coord_double(1,col(i))];
    y=[coord_double(2,row(i)),coord_double(2,col(i))];
    
-   plot(x, y, '-','LineWidth',linewidth,'Color', light_gray); % '-' 表示用线连接点，不显示点标记
+   plot(x, y, '-','LineWidth',linewidth,'Color', light_gray); % '-' draws a solid line without markers.
    hold on; 
 end
 
@@ -542,14 +511,14 @@ for i = 1:ntype
     fprintf(fID,'%d %f\n',atom_type(i),atom_mass(i));
 end
 fprintf(fID,'\n');
-%Atoms 关键词后必须空一格
+%Leave a blank line after the Atoms section header.
 fprintf(fID,'Atoms\n\n');
 for i = 1:size(coord_double,2)
     fprintf(fID,'%d %d %f %f %f\n',i,coord_type(i),...
         coord_double(1,i),coord_double(2,i),coord_double(3,i));
 end
 % fprintf(fID,'\n');
-% %Bonds 关键词后必须空一格
+% %Leave a blank line after the Bonds section header.
 % fprintf(fID,'Bonds\n\n');
 % 
 % for i =1:size(atom_bond,1)

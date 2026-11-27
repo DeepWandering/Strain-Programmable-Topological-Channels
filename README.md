@@ -37,6 +37,8 @@ model/                    Lattice structures, deformation trajectories, and pote
 
 ## Quick Start
 
+### MATLAB
+
 In MATLAB, set the current folder to the repository root and run the command for the desired calculation.
 
 ```matlab
@@ -48,10 +50,23 @@ run(fullfile('04_design_disp_sin', 'disp_sin.m'))
 run(fullfile('05_high_chern_channel_networks', 'Extended_Haldane_triaxial_stretch.m'))
 ```
 
+### LAMMPS
+
+Run the triaxial stretching calculation from the repository root with an AIREBO-enabled LAMMPS executable on your path.
+
+```sh
+cd 05_high_chern_channel_networks
+lmp -in in.triaxial_stretch
+```
+
+This run overwrites the included trajectory at `model/triaxial_hexagon/triaxial_Haldane_40_deformed.lammpstrj`.
+
 ## Data
 
 - [model/nanoribbon/](model/nanoribbon/) contains the zigzag nanoribbon structures for projects 01-04.
 - [model/triaxial_hexagon/](model/triaxial_hexagon/) contains the hexagonal structure and the deformation trajectory used by the Fig. 4(h) calculation.
+
+Run the [nanoribbon generator](model/nanoribbon/generate_Haldane_nanoribbon.m) from the MATLAB repository root using `run(fullfile('model', 'nanoribbon', 'generate_Haldane_nanoribbon.m'))`. Generated `.dat` files are written to `model/nanoribbon/`, replacing any file with the same name.
 
 ## Citation
 
